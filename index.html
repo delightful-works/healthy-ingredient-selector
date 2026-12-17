@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>클린 건강 간식 재료 랜덤 추천기</title>
+  <style>
+    :root {
+      --bg: #f3f6f4;
+      --card: #ffffff;
+      --primary: #1b5e20;
+      --primary-light: #e8f5e9;
+      --text: #111827;
+      --sub: #4b5563;
+      --border: #d1d5db;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+    .app { background: var(--card); width: 100%; max-width: 520px; border-radius: 24px; padding: 28px 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.06); }
+    h1 { margin: 0; font-size: 1.4rem; color: var(--primary); text-align: center; }
+    .subtitle { text-align: center; font-size: 0.88rem; color: var(--sub); margin: 8px 0 24px; }
+    
+    .controls { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+    .count-btn { border: 1.5px solid var(--border); background: white; padding: 8px 16px; border-radius: 12px; font-weight: 600; cursor: pointer; color: var(--sub); transition: 0.15s; }
+    .count-btn.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+
+    .roll-btn { width: 100%; background: var(--primary); color: white; border: none; padding: 15px; border-radius: 14px; font-size: 1.05rem; font-weight: 700; cursor: pointer; transition: 0.15s; box-shadow: 0 4px 12px rgba(27, 94, 32, 0.25); }
+    .roll-btn:hover { background: #144718; transform: translateY(-1px); }
+    .roll-btn:active { transform: translateY(0); }
+
+    .result-list { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #f9fafb; border-radius: 14px; border: 1px solid #e5e7eb; animation: fadeIn 0.25s ease; }
+    .item-left { display: flex; flex-direction: column; gap: 4px; }
+    .cat { font-size: 0.72rem; font-weight: 700; color: var(--primary); background: var(--primary-light); padding: 2px 8px; border-radius: 6px; width: fit-content; }
+    .name { font-size: 1.05rem; font-weight: 700; }
+    .note { font-size: 0.8rem; color: var(--sub); }
+    .lock-btn { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; cursor: pointer; color: var(--sub); }
+    .lock-btn.locked { background: #fef3c7; border-color: #f59e0b; color: #b45309; font-weight: 700; }
+
+    .footer-info { margin-top: 20px; text-align: center; font-size: 0.78rem; color: #9ca3af; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <h1>🌿 클린 원물 간식 조합기</h1>
+  <p class="subtitle">첨가물·정제당·가공식품 0% — 순수 자연 재료만 추천합니다</p>
+
+  <div class="controls">
+    <button class="count-btn active" id="btn4" onclick="setCount(4)">4개 조합</button>
+    <button class="count-btn" id="btn5" onclick="setCount(5)">5개 조합</button>
+  </div>
+
+  <button class="roll-btn" onclick="pickRandom()">🎲 오늘의 건강 재료 뽑기</button>
+
+  <div class="result-list" id="resultList"></div>
+
+  <div class="footer-info" id="totalCount"></div>
+</div>
+
+<!-- 별도 저장된 재료 데이터 파일 불러오기 -->
+<script src="ingredients.js"></script>
+<script>
+  let pickCount = 4;
+  let currentItems = [];
+  let lockedNames = new Set();
+
+  if (typeof HEALTHY_INGREDIENTS === "undefined") {
+    alert("오류: 같은 폴더에 'ingredients.js' 파일이 있는지 확인해 주세요!");
+  } else {
+    document.getElementById("totalCount").textContent = `등록된 클린 식재료 총 ${HEALTHY_INGREDIENTS.length}종 (ingredients.js에서 수정 가능)`;
+    pickRandom();
+  }
+
+  function setCount(num) {
+    pickCount = num;
+    document.getElementById("btn4").classList.toggle("active", num === 4);
+    document.getElementById("btn5").classList.toggle("active", num === 5);
+    if (lockedNames.size > num) lockedNames.clear();
+    pickRandom();
+  }
+
+  function toggleLock(name) {
+    if (lockedNames.has(name)) {
+      lockedNames.delete(name);
+    } else {
+      if (lockedNames.size >= pickCount - 1) {
+        alert("최소 1개 이상의 재료는 새로 뽑을 수 있도록 남겨두어야 합니다.");
+        return;
+      }
+      lockedNames.add(name);
+    }
+    renderList();
+  }
+
+  function pickRandom() {
+    const lockedItems = HEALTHY_INGREDIENTS.filter(item => lockedNames.has(item.name));
+    const availablePool = HEALTHY_INGREDIENTS.filter(item => !lockedNames.has(item.name));
+    
+    // 피셔-예이츠 셔플로 무작위 추출
+    for (let i = availablePool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [availablePool[i], availablePool[j]] = [availablePool[j], availablePool[i]];
+    }
+
+    const needed = pickCount - lockedItems.length;
+    currentItems = [...lockedItems, ...availablePool.slice(0, needed)];
+    renderList();
+  }
+
+  function renderList() {
+    const listEl = document.getElementById("resultList");
+    listEl.innerHTML = "";
+
+    currentItems.forEach(item => {
+      const isLocked = lockedNames.has(item.name);
+      const div = document.createElement("div");
+      div.className = "item";
+      div.innerHTML = `
+        <div class="item-left">
+          <span class="cat">${item.category}</span>
+          <span class="name">${item.name}</span>
+          <span class="note">${item.note}</span>
+        </div>
+        <button class="lock-btn ${isLocked ? 'locked' : ''}" onclick="toggleLock('${item.name}')">
+          ${isLocked ? '🔒 고정됨' : '🔓 고정'}
+        </button>
+      `;
+      listEl.appendChild(div);
+    });
+  }
+</script>
+
+</body>
+</html>
